@@ -1,6 +1,6 @@
 # CWP Historical Archive
 
-A Discord-first historical archive for ColdWarPowers. Milestone 2 is an offline
+A Discord-first historical archive for ColdWarPowers. Milestone 3 is an offline
 command-line demo of the bot's memory. It runs without a website, Discord token,
 live collection or paid AI. All examples are fictional.
 
@@ -63,3 +63,42 @@ uv run python -c "from cwp.demo import fixtures; print('['+next(fixtures()).mode
 ```
 
 See [architecture](ARCHITECTURE.md), [schema](DATA_MODEL.md) and [roadmap](ROADMAP.md).
+
+## Reporting demo
+
+Run the default demo first. It processes public fixtures and schedules missing drafts
+for completed halves of the simulation. The clock defaults to January 12, 2026
+(July 1949). The scheduler runs on demo, reset, process or schedule invocations.
+It catches up at the next run, without a background service. Do not run schedule
+against an unseeded demo unless you want empty drafts.
+
+```powershell
+.\Start-Demo.ps1 reports
+.\Start-Demo.ps1 export --scope all
+.\Start-Demo.ps1 review --scope Canada --number 1
+.\Start-Demo.ps1 submit --scope Canada --number 1
+.\Start-Demo.ps1 approve --scope Canada --number 1 --actor Historian
+.\Start-Demo.ps1 publish --scope Canada --number 1
+```
+
+Scope defaults to world. Other choices are newspaper or an exact country name.
+Use --period 1949-H1 to select an older completed period. PDF and Markdown files
+go to exports. Published means a local database entry only. The demo actor is a
+label and provides no authentication. Inspect the source excerpts before approving.
+The generator checks structural support. Human reviewers must check meaning,
+particularly after edits.
+
+To revise a cited paragraph, use the latest revision number and event key.
+Revisions start as drafts. A published copy remains current until its successor
+is published. To reject a pending revision use reject with --note.
+
+```powershell
+.\Start-Demo.ps1 edit --scope Canada --number 1 --section "Economic developments" --key evt-021 --text "In March Ottawa announced a manufacturing program."
+.\Start-Demo.ps1 regenerate --scope Canada --number 2 --section "Economic developments"
+```
+
+Omit --section to rebuild the entire edition, replacing manual edits. This is
+required when eligible evidence changes. Older revisions remain in the database.
+Review and export fail closed for stale evidence. Local copies already exported
+are static and are not revoked automatically. Reset removes demo reports as well
+as archive data. It leaves existing files in exports untouched.

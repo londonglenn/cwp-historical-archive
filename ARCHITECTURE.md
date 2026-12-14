@@ -43,3 +43,17 @@ Different statements or statuses at that label trigger review. This conservative
 rule can flag paraphrases and miss disagreements across dates. It does not
 interpret arbitrary free text. Historical cutoff queries use effective dates
 and current source revisions, not past database snapshots.
+
+## Reporting
+
+The offline scheduler checks recorded period closures against the active calendar.
+The service uses the latest eligible state per event through the final month.
+Disputed, unconfirmed and year-only records are omitted. The newspaper selects
+up to ten leading stories by significance. Each passage references a winning
+source revision. No generation step invokes an external model.
+
+Schedule creates only missing editions. Changes to eligible input invalidate
+the stored fingerprint and require explicit regeneration. Editing preserves
+the passage citation but requires a fresh decision. The publisher records
+only approved editions with a local destination. Discord delivery and real
+moderator permissions remain outside this prototype.

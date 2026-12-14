@@ -33,3 +33,12 @@ precision, status, category, significance and provider metadata. Participants
 attach countries and regions to each account, preserving changing descriptions.
 Claim citations link excerpts to revisions. Event citations link the same
 revisions to the shared event. Event relationships are reserved for later use.
+
+## Reporting migration 5b82d0c7b150
+
+Reports are unique by season, period and scope. Report revisions store sequential
+numbers, lifecycle state and an input fingerprint. Ordered sections contain
+passages with event keys and source revision references. Report claims bind each
+edition to its distinct claim and revision dependencies. Approval records store
+one decision per revision. Publication records enforce one delivery per revision
+and destination. All moderation transitions are logged in audit_logs.

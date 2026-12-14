@@ -276,3 +276,63 @@ class Relation(Scoped):
             "kind",
         ),
     )
+
+
+class Report(Scoped):
+    __tablename__ = "reports"
+    period_id = field(String(36))
+    scope = field()
+    links: ClassVar[dict[str, str]] = {"period_id": "reporting_periods"}
+    unique = (("period_id", "scope"),)
+
+
+class Edition(Scoped):
+    __tablename__ = "report_revisions"
+    report_id = field(String(36))
+    number = field(Integer)
+    state = field()
+    fingerprint = field()
+    links: ClassVar[dict[str, str]] = {"report_id": "reports"}
+    unique = (("report_id", "number"),)
+    checks = ("state IN ('draft','pending','approved','published','rejected','superseded')",)
+
+
+class Section(Scoped):
+    __tablename__ = "report_sections"
+    edition_id = field(String(36))
+    position = field(Integer)
+    heading = field()
+    passages = field(JSON)
+    links: ClassVar[dict[str, str]] = {"edition_id": "report_revisions"}
+    unique = (("edition_id", "position"),)
+
+
+class Dependency(Scoped):
+    __tablename__ = "report_claims"
+    edition_id = field(String(36))
+    claim_id = field(String(36))
+    revision_id = field(String(36))
+    links: ClassVar[dict[str, str]] = {
+        "edition_id": "report_revisions",
+        "claim_id": "factual_claims",
+        "revision_id": "source_revisions",
+    }
+    unique = (("edition_id", "revision_id"),)
+
+
+class Decision(Scoped):
+    __tablename__ = "approval_records"
+    edition_id = field(String(36))
+    actor = field()
+    result = field()
+    note = field()
+    links: ClassVar[dict[str, str]] = {"edition_id": "report_revisions"}
+    unique = (("edition_id",),)
+
+
+class Publication(Scoped):
+    __tablename__ = "publication_records"
+    edition_id = field(String(36))
+    destination = field()
+    links: ClassVar[dict[str, str]] = {"edition_id": "report_revisions"}
+    unique = (("edition_id", "destination"),)

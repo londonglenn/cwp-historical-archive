@@ -12,7 +12,9 @@ from cwp.config import Settings
 from cwp.db import connect, sessions
 from cwp.demo import REGIONS, seed
 from cwp.evidence import Sample, active, ingest, lookup, process, resolve
-from cwp.models import Approved, Base, Country, Season
+from cwp.export import export
+from cwp.models import Approved, Base, Country, Report, Season
+from cwp.reports import closed, content, editions, moderate, schedule
 
 
 def initialize(engine, day):
@@ -51,6 +53,74 @@ def reset(s, sid, url):
             s.execute(delete(table).where(table.c.season_id == sid))
 
 
+def report_command(s, sid, args, day):
+    periods = closed(s, sid, day)
+    if not periods:
+        raise ValueError("No completed reporting periods")
+    label = args.period or f"{periods[-1].year}-H{periods[-1].half}"
+    p = next((p for p in periods if f"{p.year}-H{p.half}" == label), None)
+    if not p:
+        raise ValueError("Select a completed period such as 1949-H1")
+    reports = list(
+        s.scalars(select(Report).filter_by(season_id=sid, period_id=p.id).order_by(Report.scope))
+    )
+    if args.action == "export" and args.scope == "all":
+        if args.number is not None:
+            raise ValueError("Bulk export uses the latest revisions")
+        for report in reports:
+            print(export(s, report, editions(s, report)[0]))
+        return
+    if args.action == "reports":
+        for report in reports:
+            for ed in editions(s, report):
+                print(label, report.scope, "r" + str(ed.number), ed.state)
+        return
+    report = next((r for r in reports if r.scope == args.scope), None)
+    if not report:
+        raise ValueError("Unknown scope. Run demo then reports")
+    versions = editions(s, report)
+    if args.action in ("export", "review"):
+        ed = next((e for e in versions if args.number is None or e.number == args.number), None)
+        if not ed:
+            raise ValueError("Unknown revision")
+        if args.action == "export":
+            print(export(s, report, ed))
+        else:
+            from cwp.reports import eligible, validate
+
+            validate(s, ed, eligible(s, sid, p, report.scope))
+            for heading, lines in content(s, ed).items():
+                print(heading)
+                for line in lines:
+                    print(line["key"], line["text"], line["ref"])
+    else:
+        ed = moderate(
+            s,
+            report,
+            args.action,
+            args.actor,
+            args.number,
+            note=args.note,
+            heading=args.section,
+            key=args.key,
+            text=args.text,
+        )
+    print(label, report.scope, "r" + str(ed.number), ed.state)
+
+
+REPORT_ACTIONS = (
+    "reports",
+    "review",
+    "export",
+    "submit",
+    "approve",
+    "reject",
+    "publish",
+    "regenerate",
+    "edit",
+)
+
+
 def run(s, sid, args, url):
     action = args.action
     if action == "reset":
@@ -64,9 +134,12 @@ def run(s, sid, args, url):
 
         for sample in TypeAdapter(list[Sample]).validate_json(Path(args.file).read_bytes()):
             ingest(s, sid, sample)
-    if action in {"demo", "reset", "process"}:
+    if action in {"demo", "reset", "process", "schedule"}:
         process(s, sid, REGIONS)
+        schedule(s, sid, Settings().demo_day)
     print("FICTIONAL DEMO | local annotated fixtures | Discord offline")
+    if action in REPORT_ACTIONS:
+        return report_command(s, sid, args, Settings().demo_day)
     if action == "source":
         if not args.revision:
             raise ValueError("Supply --revision from event evidence")
@@ -139,9 +212,28 @@ def main():
         "action",
         nargs="?",
         default="demo",
-        choices=["init", "demo", "seed", "import", "process", "search", "event", "source", "reset"],
+        choices=[
+            "init",
+            "demo",
+            "seed",
+            "import",
+            "process",
+            "search",
+            "event",
+            "source",
+            "reset",
+            "schedule",
+            *REPORT_ACTIONS,
+        ],
     )
     parser.add_argument("--country", action="append")
+    parser.add_argument("--scope", default="world")
+    parser.add_argument("--period")
+    parser.add_argument("--number", type=int)
+    parser.add_argument("--actor", default="demo-moderator")
+    parser.add_argument("--note", default="")
+    parser.add_argument("--section")
+    parser.add_argument("--text")
     for option in (
         "key",
         "file",
