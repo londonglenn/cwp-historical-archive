@@ -1,0 +1,138 @@
+"""Season-scoped tables. Composite keys reject links into a different season."""
+
+from datetime import UTC, datetime
+from typing import ClassVar
+from uuid import uuid4
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Column,
+    Date,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Integer,
+    String,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import DeclarativeBase, declared_attr
+
+
+class Base(DeclarativeBase):
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC))
+
+
+def field(kind=String):
+    return Column(kind, nullable=False)
+
+
+class Season(Base):
+    __tablename__ = "seasons"
+    name = Column(String, unique=True, nullable=False)
+    divergence = field(Date)
+
+
+class Scoped(Base):
+    __abstract__ = True
+    season_id = Column(String(36), ForeignKey("seasons.id"), nullable=False, index=True)
+    links: ClassVar[dict[str, str]] = {}
+    unique = ()
+    checks = ()
+
+    @declared_attr.directive
+    def __table_args__(cls):
+        return (
+            UniqueConstraint("season_id", "id"),
+            *(
+                ForeignKeyConstraint(["season_id", col], [table + ".season_id", table + ".id"])
+                for col, table in cls.links.items()
+            ),
+            *(UniqueConstraint("season_id", *cols) for cols in cls.unique),
+            *(CheckConstraint(expr) for expr in cls.checks),
+        )
+
+
+class Rule(Scoped):
+    __tablename__ = "calendar_rules"
+    version = field(Integer)
+    config = field(JSON)
+    unique = (("version",),)
+
+
+class Entry(Scoped):
+    __tablename__ = "calendar_entries"
+    rule_id = field(String(36))
+    links: ClassVar[dict[str, str]] = {"rule_id": "calendar_rules"}
+    real_day = field(Date)
+    game_month = field(String(7))
+    paused = field(Boolean)
+    unique = (("rule_id", "real_day"),)
+
+
+class Period(Scoped):
+    __tablename__ = "reporting_periods"
+    year = field(Integer)
+    half = field(Integer)
+    closed_on = field(Date)
+    unique = (("year", "half"),)
+    checks = ("half IN (1,2)",)
+
+
+class Country(Scoped):
+    __tablename__ = "countries"
+    key = field()
+    active = Column(Boolean, default=True, nullable=False)
+    unique = (("key",),)
+
+
+class Player(Scoped):
+    __tablename__ = "players"
+    display_name = field()
+
+
+class Identity(Scoped):
+    __tablename__ = "platform_identities"
+    player_id = field(String(36))
+    links: ClassVar[dict[str, str]] = {"player_id": "players"}
+    platform = field()
+    external_id = field()
+    unique = (("platform", "external_id"),)
+    checks = ("platform IN ('reddit','discord')",)
+
+
+class CountryInterval(Scoped):
+    __abstract__ = True
+    country_id = field(String(36))
+    links: ClassVar[dict[str, str]] = {"country_id": "countries"}
+    starts = field(Date)
+    ends = Column(Date)
+    checks = ("ends IS NULL OR ends >= starts",)
+
+
+class Assignment(CountryInterval):
+    __tablename__ = "country_assignments"
+    player_id = field(String(36))
+    links: ClassVar[dict[str, str]] = {**CountryInterval.links, "player_id": "players"}
+    unique = (("country_id", "player_id", "starts"),)
+
+
+class CountryName(CountryInterval):
+    __tablename__ = "country_names"
+    name = field()
+    alias = Column(Boolean, default=False, nullable=False)
+    unique = (("country_id", "name", "starts"),)
+
+
+class Government(CountryInterval):
+    __tablename__ = "country_governments"
+    description = field()
+
+
+class Audit(Scoped):
+    __tablename__ = "audit_logs"
+    actor = field()
+    action = field()
+    details = field(JSON)
