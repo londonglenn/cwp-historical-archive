@@ -1,18 +1,12 @@
-import asyncio
 from datetime import date, datetime
 
-import httpx
 import pytest
-from alembic import command
-from alembic.config import Config
-from sqlalchemy import func, inspect, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from cwp.calendar import Calendar, HistoricalDate, bounds, configure, period, record
 from cwp.cli import initialize
-from cwp.config import Settings
-from cwp.db import connect, sessions
-from cwp.main import create_app
+from cwp.db import sessions
 from cwp.models import Assignment, Audit, Country, Entry, Period, Player, Rule, Season
 
 
@@ -63,20 +57,6 @@ def test_precision():
     assert bounds(1949, 2) == (date(1949, 7, 1), date(1949, 12, 31))
 
 
-@pytest.fixture
-def engine(tmp_path, monkeypatch):
-    url = "sqlite:///" + (tmp_path / "test.db").as_posix()
-    monkeypatch.setenv("CWP_DATABASE_URL", url)
-    cfg = Config("alembic.ini")
-    command.upgrade(cfg, "head")
-    db = connect(url)
-    yield db
-    db.dispose()
-    command.downgrade(cfg, "base")
-    assert "seasons" not in inspect(db).get_table_names()
-    db.dispose()
-
-
 def test_replay(engine):
     initialize(engine, jan(11))
     with sessions(engine)() as s:
@@ -122,21 +102,3 @@ def test_isolation(engine):
                 )
             )
             s.flush()
-
-
-def test_web(engine):
-    initialize(engine, jan(12))
-
-    async def check():
-        app = create_app(engine, Settings(demo_day=jan(12)))
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://test"
-        ) as client:
-            home = await client.get("/")
-            assert "July 1949" in home.text and "H2 reporting" in home.text
-            assert home.text.count("<tr>") == 5
-            view = await client.get("/calendar")
-            assert "Paused" in view.text and view.text.count("<tr>") == 9
-            assert (await client.get("/?season=missing")).status_code == 404
-
-    asyncio.run(check())

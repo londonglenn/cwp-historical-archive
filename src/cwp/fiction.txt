@@ -1,0 +1,60 @@
+01|Canada,France|trade|signed|Maple accord|Ottawa and Paris signed a two-year pulp contract.
+01|United States,Cuba|diplomacy|negotiating|Havana ferry talks|Delegates opened talks on a Key West ferry.
+01|United Kingdom|economics|announced|Sterling credit office|The Treasury announced a credit office for small exporters.
+01|France|elections|implemented|Assembly ballot|The Green List secured 31 seats in the assembly ballot.
+01|Soviet Union,Poland|infrastructure|proposed|Bug river bridge|Moscow proposed a rail crossing on the Bug.
+01|Mexico|industrial|announced|Loom fund|Mexico announced equipment loans for textile cooperatives.
+01|Argentina,Brazil|trade|agreed|Wheat exchange|The delegates agreed on grain inspection rules.
+01|Egypt|infrastructure|proposed|Delta pumping works|The cabinet proposed three irrigation stations.
+01|India|science|announced|Monsoon survey|Delhi announced a network of rainfall observers.
+01|Japan|infrastructure|implemented|Kobe wharf|Kobe opened a warehouse for coastal freight.
+02|Canada,France|diplomacy|negotiating|Atlantic freight talks|Delegates began negotiations over shipping rates.
+02|United States,Canada,United Kingdom,France|conference|agreed|Halifax conference|Four delegations agreed to exchange port statistics.
+02|Cuba|trade|announced|Citrus export board|Havana announced a board for citrus exporters.
+02|Ethiopia|social|implemented|Highland schools|Six teacher training schools opened.
+02|Australia|elections|implemented|Harbour board election|The Dockworkers List won four harbour seats.
+02|Poland|industrial|announced|Foundry plan|Warsaw announced a foundry modernization program.
+02|Brazil|economics|proposed|Coffee levy|The finance ministry proposed a coffee export levy.
+02|Italy,France|diplomacy|negotiating|Alpine transit|Negotiations opened over seasonal rail access.
+02|India,Egypt|trade|signed|Cotton compact|The ministers signed a cotton grading agreement.
+02|Soviet Union|science|announced|Northern observatories|The academy announced two polar research stations.
+03|Canada|industrial|announced|Industrial Expansion Act|Ottawa announced a $250 million manufacturing program.
+03|Cuba,United States|trade|proposed|Sugar provision|Havana proposed a new sugar quota.
+03|United Kingdom,India,Australia|conference|agreed|Perth conference|The conference adopted a common postal timetable.
+03|France|government|announced|Coalition cabinet|The Green List announced a coalition with the Civic Bloc.
+03|Mexico,Cuba|diplomacy|negotiating|Gulf exchanges|Delegates discussed reciprocal student fellowships.
+03|Argentina|elections|implemented|Provincial poll|The River Alliance won the provincial election.
+03|Brazil,Argentina|infrastructure|signed|Border rail protocol|Both ministers signed the freight interchange protocol.
+03|Japan,Australia|trade|agreed|Wool contracts|Tokyo and Canberra agreed on seasonal wool deliveries.
+03|Poland|social|implemented|Reading rooms|Five public reading rooms opened in Warsaw.
+03|Italy|economics|announced|Savings certificates|Rome announced a savings certificate for rural households.
+04|Canada,France|trade|signed|Atlantic carriage agreement|The governments signed a freight rate schedule.
+04|Egypt,Ethiopia|diplomacy|negotiating|Water survey|The two ministries began talks on survey funding.
+04|United States|science|announced|Prairie laboratories|The agriculture department announced soil laboratories.
+04|Soviet Union,Poland|conference|agreed|Minsk conference|Delegates adopted joint rail safety standards.
+04|United Kingdom|social|implemented|Housing register|Municipalities opened a shared housing register.
+04|Mexico|elections|implemented|Municipal ballot|The Canal Party won seven council seats.
+04|Cuba|industrial|announced|Mill renovation|Havana announced grants for mill repairs.
+04|India|infrastructure|implemented|Deccan link|A rural postal route entered service.
+04|Ethiopia|economics|announced|Market credit|The treasury announced a livestock loan scheme.
+04|Australia|science|implemented|Reef survey|The marine institute completed a reef survey.
+05|Japan,United States|diplomacy|negotiating|Maritime talks|Delegates discussed civilian harbour access.
+05|Argentina|industrial|implemented|Rosario workshops|Three agricultural machinery workshops opened.
+05|Brazil|elections|implemented|Port elections|The Workers Slate won the harbour commission election.
+05|France,Italy|trade|ratified|Tunnel charter|Both assemblies ratified the transit charter.
+05|Canada|social|announced|Northern clinics|Ottawa announced mobile clinics for northern settlements.
+05|Poland|economics|proposed|Freight rebate|Warsaw proposed a seasonal rail rebate.
+05|Egypt|government|announced|River ministry|The cabinet announced a ministry for river commerce.
+05|Soviet Union|industrial|implemented|Volga plant|The Volga plant opened a tractor assembly line.
+05|Cuba,Mexico|trade|signed|Fruit protocol|Both governments signed a fruit inspection protocol.
+05|United Kingdom,Australia|science|agreed|Southern skies|Observatories agreed to share astronomical plates.
+06|India,Egypt,Ethiopia|conference|agreed|Cairo conference|Three delegations approved a research exchange.
+06|United States,Canada|infrastructure|signed|Lake navigation|Both governments signed a navigation chart agreement.
+06|France|economics|announced|Reconstruction bonds|Paris announced a municipal bond issue.
+06|Japan|elections|implemented|Dock council poll|The Coastal Group won the dock council ballot.
+06|Brazil,Argentina|trade|negotiating|Southern tariffs|Negotiators opened a tariff review.
+06|Mexico|science|implemented|Maize institute|The national institute opened a seed archive.
+06|Italy|social|announced|Village schools|Rome announced grants for village schools.
+06|Ethiopia|infrastructure|implemented|Plateau roads|The roads office completed two market roads.
+06|Australia|trade|announced|Wool insurance|Canberra announced an export insurance scheme.
+06|Soviet Union,India|diplomacy|unconfirmed|Scholarship claim|A newspaper alleged a scholarship deal without confirmation.

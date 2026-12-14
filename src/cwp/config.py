@@ -9,4 +9,3 @@ class Settings(BaseSettings):
     mode: Literal["demo"] = "demo"
     database_url: str = "sqlite:///data/demo/archive.sqlite3"
     demo_day: date = date(2026, 1, 12)
-    port: int = 8000

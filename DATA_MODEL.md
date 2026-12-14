@@ -22,3 +22,14 @@ Country intervals include both endpoints. Null end dates mean ongoing.
 The first release stores explicit pauses and corrections inside each versioned
 calendar configuration. Compare versions for historical changes. Report scheduling
 and source evidence will have separate migrations.
+
+## Evidence migration 8e31e732d188
+
+Approved locations define source priority and enabled state. Source records are
+unique by season, platform and external ID. Revisions preserve the simulated
+message body, annotations and hash. Publication time is a UTC ISO string.
+Events group factual claims by stable key. Claims store effective labels,
+precision, status, category, significance and provider metadata. Participants
+attach countries and regions to each account, preserving changing descriptions.
+Claim citations link excerpts to revisions. Event citations link the same
+revisions to the shared event. Event relationships are reserved for later use.

@@ -3,13 +3,13 @@ name = "cwp-archive"
 version = "0.1.0a1"
 requires-python = ">=3.12"
 dependencies = [
- "fastapi>=0.115,<1", "uvicorn>=0.34,<1", "sqlalchemy>=2,<2.1",
- "alembic>=1.15,<2", "pydantic-settings>=2.8,<3", "jinja2>=3.1,<4",
+ "sqlalchemy>=2,<2.1",
+ "alembic>=1.15,<2", "pydantic-settings>=2.8,<3",
  "tzdata", "psycopg[binary]>=3.2,<4", "pydantic>=2.10,<3"
 ]
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff", "httpx"]
+dev = ["pytest>=8", "ruff"]
 
 [build-system]
 requires = ["uv_build>=0.9,<0.14"]

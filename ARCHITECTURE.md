@@ -1,9 +1,7 @@
 # Architecture
 
 A single Python package owns the application. The CLI applies Alembic migrations,
-then seeds the demo in a transaction. FastAPI reads season data through request-local
-SQLAlchemy sessions. Jinja templates render HTML without remote resources.
-The server binds to loopback and currently has no authentication.
+then seeds the demo in a transaction. The local CLI exercises the backend directly. Discord will be the only player interface. No server runs.
 
 ## Calendar rules
 
@@ -24,6 +22,24 @@ recheck the active mapping and flag affected editions before publication.
 
 SQLite enables foreign keys on every connection. The database adapter also accepts
 PostgreSQL URLs using postgresql+psycopg. PostgreSQL requires integration testing
-before deployment. Only local synthetic data belongs in this build. Future ingestion
-must deny unapproved sources by default. Extraction, reporting and publication
-will be separate services with revision-specific evidence and approval.
+before deployment. Only local synthetic data belongs in this build.
+
+## Evidence pipeline
+
+Sample validation requires a synthetic public record. Ingestion checks an enabled
+season and platform location before storing a revision. Trusted local fixture
+annotations supply one claim per record. The deterministic provider reads the
+annotation and checks for a verbatim excerpt. This is structural validation only.
+Semantic review remains outstanding. Never import real community material.
+
+Repeated records reuse the latest revision. A changed record supersedes it.
+Only current, enabled, available revisions without citations need extraction.
+Withdrawal hides a record from searches and citation lookup but retains local
+history. Production data erasure policies are outside this demo.
+
+Shared event keys reconcile multiple accounts. The current view uses the latest
+effective label and ranks accounts by location priority (1 is highest).
+Different statements or statuses at that label trigger review. This conservative
+rule can flag paraphrases and miss disagreements across dates. It does not
+interpret arbitrary free text. Historical cutoff queries use effective dates
+and current source revisions, not past database snapshots.

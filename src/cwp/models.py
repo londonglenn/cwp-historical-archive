@@ -136,3 +136,143 @@ class Audit(Scoped):
     actor = field()
     action = field()
     details = field(JSON)
+
+
+class Approved(Scoped):
+    __tablename__ = "approved_sources"
+    platform = field(String)
+    location = field(String)
+    enabled = field(Boolean)
+    priority = field(Integer)
+    unique = (
+        (
+            "platform",
+            "location",
+        ),
+    )
+    checks = ("priority BETWEEN 1 AND 6",)
+
+
+class Source(Scoped):
+    __tablename__ = "source_records"
+    approved_id = field(String(36))
+    platform = field(String)
+    external = field(String)
+    author = field(String)
+    published = field(String)
+    availability = field(String)
+    links: ClassVar[dict[str, str]] = {"approved_id": "approved_sources"}
+    unique = (
+        (
+            "platform",
+            "external",
+        ),
+    )
+
+
+class Revision(Scoped):
+    __tablename__ = "source_revisions"
+    source_id = field(String(36))
+    version = field(Integer)
+    payload = field(JSON)
+    digest = field(String)
+    links: ClassVar[dict[str, str]] = {"source_id": "source_records"}
+    unique = (
+        (
+            "source_id",
+            "version",
+        ),
+    )
+
+
+class Event(Scoped):
+    __tablename__ = "historical_events"
+    key = field(String)
+    unique = (("key",),)
+
+
+class Category(Scoped):
+    __tablename__ = "event_categories"
+    name = field(String)
+    unique = (("name",),)
+
+
+class Claim(Scoped):
+    __tablename__ = "factual_claims"
+    event_id = field(String(36))
+    category_id = field(String(36))
+    title = field(String)
+    effective = field(String)
+    precision = field(String)
+    status = field(String)
+    significance = field(Integer)
+    statement = field(String)
+    provider = field(String)
+    prompt = field(String)
+    links: ClassVar[dict[str, str]] = {
+        "event_id": "historical_events",
+        "category_id": "event_categories",
+    }
+    checks = ("significance BETWEEN 1 AND 5",)
+
+
+class Participant(Scoped):
+    __tablename__ = "event_participants"
+    claim_id = field(String(36))
+    country_id = field(String(36))
+    role = field(String)
+    region = field(String)
+    links: ClassVar[dict[str, str]] = {"claim_id": "factual_claims", "country_id": "countries"}
+    unique = (
+        (
+            "claim_id",
+            "country_id",
+        ),
+    )
+
+
+class Citation(Scoped):
+    __tablename__ = "claim_citations"
+    claim_id = field(String(36))
+    revision_id = field(String(36))
+    excerpt = field(String)
+    assessment = field(String)
+    links: ClassVar[dict[str, str]] = {
+        "claim_id": "factual_claims",
+        "revision_id": "source_revisions",
+    }
+    unique = (("revision_id",),)
+
+
+class EventCitation(Scoped):
+    __tablename__ = "event_citations"
+    event_id = field(String(36))
+    revision_id = field(String(36))
+    links: ClassVar[dict[str, str]] = {
+        "event_id": "historical_events",
+        "revision_id": "source_revisions",
+    }
+    unique = (
+        (
+            "event_id",
+            "revision_id",
+        ),
+    )
+
+
+class Relation(Scoped):
+    __tablename__ = "event_relationships"
+    origin_id = field(String(36))
+    target_id = field(String(36))
+    kind = field(String)
+    links: ClassVar[dict[str, str]] = {
+        "origin_id": "historical_events",
+        "target_id": "historical_events",
+    }
+    unique = (
+        (
+            "origin_id",
+            "target_id",
+            "kind",
+        ),
+    )

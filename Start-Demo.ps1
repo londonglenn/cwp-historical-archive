@@ -12,7 +12,7 @@ try {
     }
     & $uv sync --locked
     if ($LASTEXITCODE) { throw "Dependency setup failed." }
-    & .\.venv\Scripts\python.exe -m cwp.cli serve
+    & .\.venv\Scripts\python.exe -m cwp.cli @args
     if ($LASTEXITCODE) { throw "Archive startup failed." }
 } finally {
     Pop-Location
