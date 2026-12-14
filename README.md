@@ -1,6 +1,6 @@
 # CWP Historical Archive
 
-A Discord-first historical archive for ColdWarPowers. Milestone 3 is an offline
+A Discord-first historical archive for ColdWarPowers. Milestone 4 is an offline
 command-line demo of the bot's memory. It runs without a website, Discord token,
 live collection or paid AI. All examples are fictional.
 
@@ -102,3 +102,55 @@ required when eligible evidence changes. Older revisions remain in the database.
 Review and export fail closed for stale evidence. Local copies already exported
 are static and are not revoked automatically. Reset removes demo reports as well
 as archive data. It leaves existing files in exports untouched.
+
+## Optional AI writing
+
+The demo, scheduler, status check and exports run offline. Only ai-draft and
+ai-extract contact the configured model. No Discord or Reddit connection is used.
+The adapters have been tested with simulated responses. Real model output needs
+human review. See [OpenAI API setup](https://developers.openai.com/api/docs/quickstart)
+and [Ollama structured output](https://docs.ollama.com/capabilities/structured-outputs).
+
+### First OpenAI draft
+
+Use a dedicated API key with API billing enabled. Keep it out of chat and Git.
+In PowerShell 7, enter it at the masked prompt. Close the terminal after use or
+clear the session variable as shown. A local ignored .env is also supported.
+
+```powershell
+.\Start-Demo.ps1
+.\Start-Demo.ps1 reports
+$env:OPENAI_API_KEY = Read-Host "OpenAI API key" -MaskInput
+try {
+    .\Start-Demo.ps1 ai-status
+    .\Start-Demo.ps1 ai-draft --scope world --number 1 --section "Executive summary"
+    .\Start-Demo.ps1 export --scope world
+} finally {
+    Remove-Item Env:OPENAI_API_KEY
+}
+```
+
+Use the latest draft number shown by reports. Compare the new export with
+the original using export --number 1. Scope can be newspaper or a country.
+Omit --section to rewrite all prose in that edition. Chronology, headings
+and citations remain under application control. Full editions may exceed model
+limits, so prefer single sections. Regenerate restores template wording.
+
+Each uncached draft can send two requests, writing and a separate check by the
+same model. Each request allows up to 64,000 input bytes of JSON plus instructions
+and schema, and up to 8,192 output tokens. These are per-request limits, not a
+spending cap. Failed calls can still incur charges. No automatic retries.
+OpenAI receives selected public fictional evidence, then evidence with proposed
+text. ai-extract --revision UUID sends one eligible simulated message body and
+country roster for a candidate interpretation. It never overwrites archived facts.
+Use event --key evt-004 to find revision IDs.
+
+### Switch to the model on the bot host
+
+Install a local model that supports structured output and run Ollama on the
+same machine. In .env set CWP_AI_PROVIDER=ollama and CWP_OLLAMA_MODEL to the
+exact local tag shown by ollama list. Run ai-status, then the same draft command.
+The client only connects to 127.0.0.1 port 11434 for Ollama. Use a local-only
+server and model if offline operation is required. A container has its own
+loopback interface, so this setup assumes a shared network namespace.
+Use CWP_AI_PROVIDER=openai to switch back. CWP_OPENAI_MODEL defaults to gpt-4.1-mini.

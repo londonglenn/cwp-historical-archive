@@ -3,8 +3,9 @@
 1. Foundation — seasons, local storage, versioned calendar and migrations.
 2. Offline archive — public fictional fixtures, source revisions, dated claims, evidence and search.
 3. Reporting — cited semiannual drafts, scheduling, approval lifecycle and exports.
-4. Discord demo — simulated commands, moderator review buttons and local publication previews.
-5. Optional AI — provider adapters and mocked validation.
+4. Optional AI — OpenAI and Ollama, assisted extraction, writing and verification.
+5. Discord demo — simulated commands, moderator review buttons and local publication previews.
+
 6. Production — separate authorization for Discord, Reddit, hosting and publication.
 
 ## Future discussion only

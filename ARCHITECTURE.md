@@ -57,3 +57,17 @@ the stored fingerprint and require explicit regeneration. Editing preserves
 the passage citation but requires a fresh decision. The publisher records
 only approved editions with a local destination. Discord delivery and real
 moderator permissions remain outside this prototype.
+
+## Optional model boundary
+
+CLI commands explicitly choose AI. Existing jobs use deterministic templates.
+The configured provider accepts a system prompt, JSON data and a Pydantic schema.
+OpenAI uses Responses with store disabled. Ollama uses non-streaming local chat.
+No tools, redirects or automatic provider fallback are enabled.
+
+Drafting validates the archive snapshot, maps passages to short temporary IDs,
+and checks returned IDs, unexpected numbers and basic link and markup patterns.
+A separate prompt evaluates each passage against its individual evidence. This is
+a second model opinion, not proof of accuracy. Only a successful run can produce
+a new draft. The moderator still controls approval and local publication.
+Prompts are versioned under src/cwp/prompts. Cache lookup follows source checks.

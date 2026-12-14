@@ -336,3 +336,16 @@ class Publication(Scoped):
     destination = field()
     links: ClassVar[dict[str, str]] = {"edition_id": "report_revisions"}
     unique = (("edition_id", "destination"),)
+
+
+class AIRun(Scoped):
+    __tablename__ = "ai_runs"
+    provider = field()
+    model = field()
+    task = field()
+    prompt_hash = field()
+    cache_key = field()
+    dependencies = field(JSON)
+    result = field(JSON)
+    usage = field(JSON)
+    unique = (("cache_key",),)

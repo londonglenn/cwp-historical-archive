@@ -6,6 +6,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import delete, select
 
+from cwp.ai import draft, extract
 from cwp.archive import search
 from cwp.calendar import Calendar, configure, latest, record
 from cwp.config import Settings
@@ -14,6 +15,7 @@ from cwp.demo import REGIONS, seed
 from cwp.evidence import Sample, active, ingest, lookup, process, resolve
 from cwp.export import export
 from cwp.models import Approved, Base, Country, Report, Season
+from cwp.providers import configured
 from cwp.reports import closed, content, editions, moderate, schedule
 
 
@@ -79,7 +81,9 @@ def report_command(s, sid, args, day):
     if not report:
         raise ValueError("Unknown scope. Run demo then reports")
     versions = editions(s, report)
-    if args.action in ("export", "review"):
+    if args.action == "ai-draft":
+        ed = draft(s, report, args.number, configured(Settings()), args.section)
+    elif args.action in ("export", "review"):
         ed = next((e for e in versions if args.number is None or e.number == args.number), None)
         if not ed:
             raise ValueError("Unknown revision")
@@ -109,6 +113,7 @@ def report_command(s, sid, args, day):
 
 
 REPORT_ACTIONS = (
+    "ai-draft",
     "reports",
     "review",
     "export",
@@ -123,6 +128,11 @@ REPORT_ACTIONS = (
 
 def run(s, sid, args, url):
     action = args.action
+    if action == "ai-extract":
+        if not args.revision:
+            raise ValueError("Supply --revision from event evidence")
+        print(extract(s, sid, configured(Settings()), args.revision).model_dump_json(indent=2))
+        return
     if action == "reset":
         reset(s, sid, url)
     if action in {"demo", "reset", "seed"}:
@@ -223,6 +233,8 @@ def main():
             "source",
             "reset",
             "schedule",
+            "ai-status",
+            "ai-extract",
             *REPORT_ACTIONS,
         ],
     )
@@ -247,6 +259,14 @@ def main():
         parser.add_argument("--" + option)
     args = parser.parse_args()
     settings = Settings()
+    if args.action == "ai-status":
+        print("Selected:", settings.ai_provider)
+        try:
+            provider = configured(settings)
+            print("Configured:", provider.model, "(no connection attempted)")
+        except ValueError as exc:
+            print(exc)
+        return
     command.upgrade(Config("alembic.ini"), "head")
     engine = connect(settings.database_url)
     try:

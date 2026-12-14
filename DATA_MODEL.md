@@ -42,3 +42,13 @@ passages with event keys and source revision references. Report claims bind each
 edition to its distinct claim and revision dependencies. Approval records store
 one decision per revision. Publication records enforce one delivery per revision
 and destination. All moderation transitions are logged in audit_logs.
+
+## AI migration c3d41e8f8d68
+
+ai_runs stores validated model responses and usage metadata, scoped by season.
+The cache key covers provider, model, task, prompt, JSON schema, input and
+source revision IDs. The record includes UTC creation time, prompt digest and
+dependencies. Successful draft checks reference both run IDs in the audit log.
+Failures roll back the transaction. These logs are not a billing ledger.
+Cached synthetic content is retained until demo reset. Production retention
+and purge policies must address model outputs as well as source revisions.

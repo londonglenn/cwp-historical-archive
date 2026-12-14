@@ -1,6 +1,7 @@
 from datetime import date
 from typing import Literal
 
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -9,3 +10,7 @@ class Settings(BaseSettings):
     mode: Literal["demo"] = "demo"
     database_url: str = "sqlite:///data/demo/archive.sqlite3"
     demo_day: date = date(2026, 1, 12)
+    ai_provider: Literal["openai", "ollama"] = "openai"
+    openai_api_key: SecretStr | None = Field(default=None, validation_alias="OPENAI_API_KEY")
+    openai_model: str = "gpt-4.1-mini"
+    ollama_model: str = ""
