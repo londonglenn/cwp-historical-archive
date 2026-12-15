@@ -349,3 +349,14 @@ class AIRun(Scoped):
     result = field(JSON)
     usage = field(JSON)
     unique = (("cache_key",),)
+
+
+class EventReview(Scoped):
+    __tablename__ = "discord_event_reviews"
+    revision_id = field(String(36))
+    version = field(Integer)
+    state = field()
+    candidate = field(JSON)
+    links: ClassVar[dict[str, str]] = {"revision_id": "source_revisions"}
+    unique = (("revision_id",),)
+    checks = ("state IN ('pending','approved','rejected')",)

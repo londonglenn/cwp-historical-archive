@@ -277,6 +277,11 @@ def client_for(pilot, *, collection=False, live=False, after_login=None):
             from cwp.collection import receive
 
             @client.event
+            async def on_thread_create(thread):
+                if isinstance(thread.parent, discord.ForumChannel):
+                    await receive(pilot, client, thread.guild.id, thread.id, edit=thread.id)
+
+            @client.event
             async def on_message(message):
                 if message.guild and not message.author.bot:
                     await receive(
@@ -402,6 +407,11 @@ def main():
         print("Token saved in Windows Credential Manager.")
 
     settings = Settings()
+    if args.collection or args.live:
+        from alembic import command
+        from alembic.config import Config
+
+        command.upgrade(Config("alembic.ini"), "head")
     pilot = Pilot(sessions(connect()), target, settings.demo_day)
     client = client_for(
         pilot,

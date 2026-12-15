@@ -4,6 +4,57 @@ A Discord-first historical archive for ColdWarPowers. The offline demo runs
 without a website, Discord token or paid AI. The optional Discord pilot
 publishes fictional reports. Message imports are off by default.
 
+## Milestone 7 event review
+
+Starting with `--live` or `--collection` applies the Alembic migration for
+event reviews. The server owner can use event commands in testing or review.
+Moderators with Manage Messages in the configured review channel can use
+them there. Both need access to the public source and its history.
+
+1. With Ollama running and CWP_OLLAMA_MODEL configured, use `/cwp-process`
+   with a tracked channel and its message link or ID. Earlier previews must
+   be processed again. Repeating a request preserves existing decisions.
+2. Use `/cwp-events` for current IDs and `/cwp-event` for the original link,
+   dates, status, duration, figures, countries and numbered quotes. Possible
+   connections use common countries and terms. They are suggestions only.
+3. Use `/cwp-verify` with action `correct`, field `kind 2` and value
+   `historical observation` to reclassify the second quote. Other labels
+   include commitment, forecast, proposal, decision, implementation,
+   scheduled implementation, announcement, allegation, denial and other. Change a quote with
+   `quote 2` using exact source text. Metadata fields include title, date,
+   effective_date, status, duration, countries and amounts. For lists,
+   separate entries with a vertical bar.
+4. Inspect the correction and use the new versioned ID to approve or reject.
+   Decisions are final for that source revision. Edits require fresh review.
+   Untracked channels and older revisions disappear from current results.
+   The database retains the original proposal, changes and decision history.
+
+Only the quotes are checked against the source automatically. Verify all
+metadata and interpretations. Approved events remain in the reviewed archive
+and do not automatically enter report generation or publication.
+
+## Forum posts and date-based imports
+
+With collection enabled, the server owner can select a public Discord forum
+or text channel using `/cwp-track`. Selecting a forum covers public post
+starters and replies. Live mode also collects new posts and message edits.
+Use the parent forum as the channel for `/cwp-process` and paste the post
+or reply link. Each message remains a separate source.
+
+In the testing or review channel, run
+`/cwp-backfill channel:#announcements since:2026-12-01` to import from
+midnight UTC on December 1 through the start of the scan. This uses Discord
+creation time, independent of edits and in-game dates. Older posts can
+contribute newer replies. The scan includes active and archived public posts.
+Use the optional `post` link to restrict a forum import to one discussion.
+
+Leave `limit` empty with `since`. Date scans save batches of 100. Large
+imports can outlast the Discord interaction. Check `/cwp-status` and repeat
+the same scan after interruptions to recover missing records. Without a
+date, a forum preview considers up to ten discussions by recent activity
+from active posts and the ten most recently archived posts, prioritizing
+starters within the message limit. Use a date scan for full coverage.
+
 ## Milestone 6 archive test
 
 To enable continuous collection on Windows and remember the token, run
@@ -51,7 +102,7 @@ As server owner in the testing or review channel, try the following.
 The configured archive database retains text revisions, author and message
 IDs, timestamps and links after untracking or Discord deletion. Imports are
 unreviewed and excluded from reports. There is no
-deletion sync, AI extraction or automatic publication in this test.
+deletion sync or automatic publication in this test.
 
 ## Milestone 5 private Discord pilot
 

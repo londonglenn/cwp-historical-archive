@@ -15,7 +15,10 @@ def test_token(monkeypatch):
     monkeypatch.setitem(sys.modules, "win32cred", api)
     monkeypatch.setitem(sys.modules, "pywintypes", Mock(error=OSError))
     credentials.credential(1, "save", "fictional")
-    api.CredRead.return_value = api.CredWrite.call_args.args[0]
+    assert api.CredWrite.call_args.args[0]["CredentialBlob"] == "fictional"
+    api.CredRead.return_value = {"CredentialBlob": "fictional".encode("utf-16-le")}
+    assert credentials.credential(1, "read") == "fictional"
+    api.CredRead.return_value = {"CredentialBlob": "fictional"}
     assert credentials.credential(1, "read") == "fictional"
     credentials.credential(1, "forget")
     assert api.CredDelete.call_args.args[0] == api.CredRead.call_args.args[0]

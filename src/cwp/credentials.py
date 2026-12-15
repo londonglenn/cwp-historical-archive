@@ -17,7 +17,7 @@ def credential(guild, action, token=None):
                     "Type": kind,
                     "TargetName": name,
                     "UserName": "Discord bot",
-                    "CredentialBlob": token.encode("utf-16-le"),
+                    "CredentialBlob": token,
                     "Persist": win32cred.CRED_PERSIST_LOCAL_MACHINE,
                 },
                 0,
@@ -25,7 +25,8 @@ def credential(guild, action, token=None):
         elif action == "forget":
             win32cred.CredDelete(name, kind, 0)
         else:
-            return win32cred.CredRead(name, kind, 0)["CredentialBlob"].decode("utf-16-le")
+            blob = win32cred.CredRead(name, kind, 0)["CredentialBlob"]
+            return blob if isinstance(blob, str) else blob.decode("utf-16-le")
     except pywintypes.error as exc:
         if exc.winerror != 1168 or action == "save":
             raise SystemExit(
