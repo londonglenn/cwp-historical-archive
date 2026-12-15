@@ -1,8 +1,9 @@
-"""One private guild, one publication channel, and owner-only interactions."""
+"""Owner-only review and explicitly selected destinations on one private server."""
 
 import asyncio
+import json
 import os
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from getpass import getpass
 from io import BytesIO
 from pathlib import Path
@@ -17,18 +18,47 @@ from cwp.db import connect, sessions
 from cwp.evidence import lookup
 from cwp.export import export
 from cwp.models import Publication, Report, Season
-from cwp.reports import closed, editions, log, moderate
+from cwp.reports import closed, content, editions, log, moderate
+
+ROUTES = Path("data/demo/discord-channels.json")
 
 
 @dataclass(frozen=True)
 class Target:
     guild: int
     channel: int
+    review: int | None = None
+    world: int | None = None
+    country: int | None = None
+    newspaper: int | None = None
+
+    def destination(self, scope):
+        field = scope if scope in {"world", "newspaper"} else "country"
+        return getattr(self, field) or self.channel
+
+    def persist(self, path=ROUTES):
+        path.parent.mkdir(exist_ok=True, parents=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(asdict(self), indent=2), encoding="utf8")
+        tmp.replace(path)
+
+    @classmethod
+    def load(cls, path=ROUTES):
+        config = cls(**json.loads(path.read_text(encoding="utf8")))
+        if (
+            not config.guild
+            or not config.channel
+            or any(
+                v is not None and (type(v) is not int or v <= 0) for v in asdict(config).values()
+            )
+        ):
+            raise ValueError("Invalid Discord channel configuration")
+        return config
 
     def check(self, interaction):
         if (
             interaction.guild_id != self.guild
-            or interaction.channel_id != self.channel
+            or interaction.channel_id not in {self.channel, self.review or self.channel}
             or not interaction.guild
             or interaction.user.id != interaction.guild.owner_id
         ):
@@ -42,6 +72,12 @@ class Preview:
     state: str
     filename: str
     pdf: bytes
+    summary: str = ""
+
+    def embed(self):
+        card = discord.Embed(title=self.label, description=self.summary[:1800], color=0x172C40)
+        card.set_footer(text="Fictional simulation • CWP Historical Archive")
+        return card
 
 
 class Pilot:
@@ -78,7 +114,7 @@ class Pilot:
                 s.add(
                     Publication(season_id=season.id, edition_id=ed.id, destination="discord-pilot")
                 )
-                log(s, ed, actor, "discord-reserved", str(self.target.channel))
+                log(s, ed, actor, "discord-reserved", str(self.target.destination(scope)))
             title = {
                 "world": "World Historical Review",
                 "newspaper": "The International Record",
@@ -88,18 +124,31 @@ class Pilot:
                 return Preview(ed.id, label, ed.state, "", b"")
             with TemporaryDirectory() as folder:
                 path = export(s, report, ed, Path(folder))
-                return Preview(ed.id, label, ed.state, path.name, path.read_bytes())
+                sections = content(s, ed)
+                lines = sections.get("Executive summary", next(iter(sections.values()), []))
+                summary = "\n\n".join(
+                    discord.utils.escape_markdown(line["text"]) for line in lines[:2]
+                )
+                return Preview(ed.id, label, ed.state, path.name, path.read_bytes(), summary)
 
     async def deliver(self, scope, actor, expected, channel):
-        if channel.id != self.target.channel or channel.guild.id != self.target.guild:
-            raise ValueError("Incorrect publication destination.")
         async with self.lock:
+            if (
+                channel is None
+                or channel.id != self.target.destination(scope)
+                or channel.guild.id != self.target.guild
+            ):
+                raise ValueError("Incorrect or unavailable publication destination.")
             preview = await asyncio.to_thread(self.prepare, scope, actor, "publish", expected)
             try:
+                extra = {}
+                if channel.permissions_for(channel.guild.me).embed_links:
+                    extra["embed"] = preview.embed()
                 message = await channel.send(
                     f"**{preview.label}**\nFictional ColdWarPowers simulation · Private pilot",
                     file=discord.File(BytesIO(preview.pdf), filename=preview.filename),
                     allowed_mentions=discord.AllowedMentions.none(),
+                    **extra,
                 )
             except discord.HTTPException as error:
                 if error.status in {400, 403, 404, 413}:
@@ -118,9 +167,7 @@ class Pilot:
                 record = lookup(
                     s, Publication, ed.season_id, edition_id=expected, destination="discord-pilot"
                 )
-                record.destination = (
-                    f"discord:{self.target.guild}:{self.target.channel}:{message.id}"
-                )
+                record.destination = f"discord:{self.target.guild}:{channel.id}:{message.id}"
                 report = s.get(Report, ed.report_id)
                 for old in editions(s, report):
                     if old.state == "published":
@@ -131,6 +178,7 @@ class Pilot:
 
 
 def controls(pilot, scope, preview):
+    destination = pilot.target.destination(scope)
     view = discord.ui.View(timeout=600)
     options = {
         "draft": ["approve", "reject"],
@@ -139,25 +187,32 @@ def controls(pilot, scope, preview):
     }.get(preview.state, [])
     for action in options:
         button = discord.ui.Button(
-            label="Post PDF to this channel" if action == "publish" else action.title(),
+            label="Post PDF to shown channel" if action == "publish" else action.title(),
             style=discord.ButtonStyle.danger if action == "reject" else discord.ButtonStyle.success,
         )
 
         async def clicked(interaction, choice=action):
-            await respond(pilot, interaction, scope, choice, preview.id)
+            await respond(pilot, interaction, scope, choice, preview.id, destination)
 
         button.callback = clicked
         view.add_item(button)
     return view
 
 
-async def respond(pilot, interaction, scope, action="review", expected=None):
+async def respond(pilot, interaction, scope, action="review", expected=None, destination=None):
     await interaction.response.defer(ephemeral=True, thinking=True)
     try:
         pilot.target.check(interaction)
         actor = f"discord:{interaction.user.id}"
         if action == "publish":
-            url = await pilot.deliver(scope, actor, expected, interaction.channel)
+            if destination != pilot.target.destination(scope):
+                raise ValueError("Destination changed. Request a new preview.")
+            channel = (
+                interaction.channel
+                if destination == interaction.channel_id
+                else interaction.guild.get_channel(destination)
+            )
+            url = await pilot.deliver(scope, actor, expected, channel)
             return await interaction.followup.send(f"Published {url}", ephemeral=True)
         async with pilot.lock:
             preview = await asyncio.to_thread(pilot.prepare, scope, actor, action, expected)
@@ -165,7 +220,7 @@ async def respond(pilot, interaction, scope, action="review", expected=None):
         if preview.pdf:
             kwargs["file"] = discord.File(BytesIO(preview.pdf), filename=preview.filename)
         await interaction.followup.send(
-            f"**{preview.label}** · {preview.state} · Fictional demo",
+            f"**{preview.label}** · {preview.state} · Fictional demo\nDestination: <#{pilot.target.destination(scope)}>",
             ephemeral=True,
             view=controls(pilot, scope, preview),
             **kwargs,
@@ -219,6 +274,43 @@ def client_for(pilot):
     async def review(interaction: discord.Interaction, scope: str = "world"):
         await respond(pilot, interaction, scope.strip())
 
+    @tree.command(
+        name="cwp-setup",
+        description="Set the private pilot review and publication channels",
+        guild=guild,
+    )
+    async def setup(
+        interaction: discord.Interaction,
+        review: discord.TextChannel,
+        world: discord.TextChannel,
+        country: discord.TextChannel,
+        newspaper: discord.TextChannel,
+    ):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            pilot.target.check(interaction)
+            channels = (review, world, country, newspaper)
+            for channel in channels:
+                if channel.guild.id != pilot.target.guild:
+                    raise ValueError("Choose channels on this server.")
+                perms = channel.permissions_for(interaction.guild.me)
+                if not (perms.view_channel and perms.send_messages and perms.attach_files):
+                    raise ValueError(
+                        f"Check View Channel, Send Messages and Attach Files in {channel.mention}."
+                    )
+            async with pilot.lock:
+                selected = Target(
+                    pilot.target.guild, pilot.target.channel, *(c.id for c in channels)
+                )
+                selected.persist()
+                pilot.target = selected
+            await interaction.followup.send(
+                f"Review: {review.mention} • World: {world.mention} • Country: {country.mention} • Newspaper: {newspaper.mention}",
+                ephemeral=True,
+            )
+        except (ValueError, OSError) as error:
+            await interaction.followup.send(str(error), ephemeral=True)
+
     async def register():
         channel = client.get_channel(pilot.target.channel)
         if not isinstance(channel, discord.TextChannel) or channel.guild.id != guild.id:
@@ -231,6 +323,7 @@ def client_for(pilot):
             print("Grant View Channel, Send Messages and Attach Files, then restart.", flush=True)
             return
         await tree.sync(guild=guild)
+        pilot.target.persist()
         print(f"Ready in #{channel.name}. Server owner can use /cwp-review", flush=True)
 
     return client
@@ -256,7 +349,11 @@ def main():
             raise SystemExit("Use a Discord numeric ID.")
         return int(value)
 
-    target = Target(identifier("CWP_GUILD_ID"), identifier("CWP_CHANNEL_ID"))
+    target = (
+        Target.load()
+        if ROUTES.is_file()
+        else Target(identifier("CWP_GUILD_ID"), identifier("CWP_CHANNEL_ID"))
+    )
     token = os.getenv("CWP_BOT_TOKEN") or getpass("Dedicated test bot token (hidden): ").strip()
     if not token:
         raise SystemExit("Bot token required.")

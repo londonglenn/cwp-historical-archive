@@ -1,8 +1,37 @@
 # CWP Historical Archive
 
-A Discord-first historical archive for ColdWarPowers. Milestone 4 is an offline
-command-line demo of the bot's memory. It runs without a website, Discord token,
-live collection or paid AI. All examples are fictional.
+A Discord-first historical archive for ColdWarPowers. The offline demo runs
+without a website, Discord token or paid AI. The optional Discord pilot
+publishes fictional reports and does not collect chat messages.
+
+## Milestone 5 private Discord pilot
+
+After running the demo below and inviting the bot to a private test server,
+stop any previous pilot with Ctrl+C. From the project root run
+
+```powershell
+.\.venv\Scripts\python.exe -m cwp.pilot
+```
+
+On first launch enter the server ID and testing channel ID. Enter the token
+at the hidden prompt. After command sync the pilot saves IDs only in
+`data/demo/discord-channels.json`. Stop the bot and rename this file to
+select a different server or testing channel.
+
+By default all PDFs go to the testing channel. To split delivery, create
+four text channels and grant the bot View Channel, Send Messages and Attach
+Files in each. Embed Links enables a summary alongside the PDF.
+As server owner, run this command in the testing channel using the channel picker.
+
+```text
+/cwp-setup review:#moderator-review world:#world-history country:#country-reports newspaper:#international-newspaper
+```
+
+Use `/cwp-review` in the testing or review channel. Choose `world`, `Canada`
+or `newspaper` as the scope. The preview is private to the owner. Approve,
+check the displayed destination, then press **Post PDF to shown channel**.
+Changing the destination invalidates the old publish button. Published
+revisions cannot be posted again by changing the channel.
 
 ## Windows walkthrough
 
