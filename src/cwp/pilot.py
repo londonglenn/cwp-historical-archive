@@ -4,7 +4,6 @@ import asyncio
 import json
 import os
 from dataclasses import asdict, dataclass
-from getpass import getpass
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -14,6 +13,7 @@ from discord import app_commands
 from sqlalchemy.exc import IntegrityError
 
 from cwp.config import Settings
+from cwp.credentials import credential, get_token
 from cwp.db import connect, sessions
 from cwp.evidence import lookup
 from cwp.export import export
@@ -234,11 +234,14 @@ async def respond(pilot, interaction, scope, action="review", expected=None, des
         )
 
 
-def client_for(pilot):
+def client_for(pilot, *, collection=False, live=False, after_login=None):
+    collection = collection or live
     guild = discord.Object(id=pilot.target.guild)
 
     class Client(discord.Client):
         async def setup_hook(self):
+            if after_login:
+                after_login()
             print("Invite this dedicated bot to your private server if needed:")
             print(
                 discord.utils.oauth_url(
@@ -261,9 +264,31 @@ def client_for(pilot):
                 await register()
 
     client = Client(
-        intents=discord.Intents(guilds=True), allowed_mentions=discord.AllowedMentions.none()
+        intents=discord.Intents(guilds=True, message_content=collection, guild_messages=live),
+        max_messages=None,
+        allowed_mentions=discord.AllowedMentions.none(),
     )
     tree = app_commands.CommandTree(client)
+    if collection:
+        from cwp.collection import register_collection
+
+        register_collection(tree, guild, pilot, live=live)
+        if live:
+            from cwp.collection import receive
+
+            @client.event
+            async def on_message(message):
+                if message.guild and not message.author.bot:
+                    await receive(
+                        pilot, client, message.guild.id, message.channel.id, message=message
+                    )
+
+            @client.event
+            async def on_raw_message_edit(payload):
+                if "content" in payload.data:
+                    await receive(
+                        pilot, client, payload.guild_id, payload.channel_id, edit=payload.message_id
+                    )
 
     @tree.command(
         name="cwp-review",
@@ -334,7 +359,19 @@ def main():
 
     parser = argparse.ArgumentParser(description="CWP private Discord pilot")
     parser.add_argument("--check", action="store_true")
-    if parser.parse_args().check:
+    parser.add_argument(
+        "--collection", action="store_true", help="Enable manual fictional channel imports"
+    )
+    parser.add_argument(
+        "--live", action="store_true", help="Archive selected public channels continuously"
+    )
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--save-token", action="store_true")
+    group.add_argument("--forget-token", action="store_true")
+    args = parser.parse_args()
+    if (args.save_token or args.forget_token) and os.name != "nt":
+        parser.error("Token storage requires Windows.")
+    if args.check:
         pilot = Pilot(sessions(connect()), Target(1, 2), Settings().demo_day)
         client_for(pilot)
         sample = pilot.prepare("world", "offline")
@@ -354,17 +391,29 @@ def main():
         if ROUTES.is_file()
         else Target(identifier("CWP_GUILD_ID"), identifier("CWP_CHANNEL_ID"))
     )
-    token = os.getenv("CWP_BOT_TOKEN") or getpass("Dedicated test bot token (hidden): ").strip()
-    if not token:
-        raise SystemExit("Bot token required.")
+    if args.forget_token:
+        credential(target.guild, "forget")
+        print("Saved token removed.")
+        return
+    token = get_token(target.guild, args.save_token)
+
+    def save():
+        credential(target.guild, "save", token)
+        print("Token saved in Windows Credential Manager.")
+
     settings = Settings()
     pilot = Pilot(sessions(connect()), target, settings.demo_day)
-    client = client_for(pilot)
+    client = client_for(
+        pilot,
+        collection=args.collection,
+        live=args.live,
+        after_login=save if args.save_token else None,
+    )
     try:
         client.run(token)
     except discord.LoginFailure:
         raise SystemExit(
-            "Discord rejected the bot token. Check the dedicated test application."
+            "Discord rejected the token. On Windows use --save-token to replace a saved token."
         ) from None
 
 

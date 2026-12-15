@@ -2,7 +2,56 @@
 
 A Discord-first historical archive for ColdWarPowers. The offline demo runs
 without a website, Discord token or paid AI. The optional Discord pilot
-publishes fictional reports and does not collect chat messages.
+publishes fictional reports. Message imports are off by default.
+
+## Milestone 6 archive test
+
+To enable continuous collection on Windows and remember the token, run
+
+```powershell
+.\.venv\Scripts\python.exe -m cwp.pilot --live --save-token
+```
+
+Enter the token at the hidden prompt. Successful login saves a per-server
+generic credential for the current Windows user. Future launches need only
+`--live`. Repeat `--save-token` to replace it or use `--forget-token` alone to
+remove it and exit. A CWP_BOT_TOKEN environment variable takes precedence
+on ordinary launches. On an existing checkout run
+`.\.venv-tools\bin\uv.exe sync --locked` to install the new Windows dependency.
+
+Live mode includes the manual commands below. It immediately uses existing
+channel selections. New human text and edits are archived while connected.
+Use backfill to catch up after downtime. For manual-only testing use
+`--collection` instead. Launch without either flag to disable both.
+
+Use only fictional announcements in a dedicated text channel visible to
+everyone on the private test server. Keep it separate from review, testing
+and publication channels. For this optional test, enable Message Content
+Intent on the application's Bot page and grant the bot View Channel and
+Read Message History on the source. Stop the previous pilot with Ctrl+C
+and run from the project root after completing the demo setup.
+
+```powershell
+.\.venv\Scripts\python.exe -m cwp.pilot --collection
+```
+
+As server owner in the testing or review channel, try the following.
+
+1. Run `/cwp-track channel:#fictional-announcements` and confirm the selection
+   with `/cwp-channels`. Selection persists but reads no messages.
+2. Run `/cwp-backfill channel:#fictional-announcements limit:10` to scan
+   the newest ten messages (default 25, maximum 100). Only human text
+   is imported. Attachments, bot messages and webhooks are skipped.
+3. Repeat the import, then edit one announcement and import again.
+   Expect zero new records on repeat and one revision after the edit.
+   Check the message count with `/cwp-status`.
+4. Run `/cwp-untrack channel:#fictional-announcements` to disable imports.
+   Restart without `--collection` to remove the collection commands.
+
+The configured archive database retains text revisions, author and message
+IDs, timestamps and links after untracking or Discord deletion. Imports are
+unreviewed and excluded from reports. There is no
+deletion sync, AI extraction or automatic publication in this test.
 
 ## Milestone 5 private Discord pilot
 
