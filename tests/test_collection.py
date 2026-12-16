@@ -56,9 +56,6 @@ def test_collection(engine):
         with pytest.raises(ValueError, match="track"):
             await run("backfill")
         interaction.user.id = 12
-        with pytest.raises(ValueError, match="owner"):
-            await run("track")
-        interaction.user.id = 10
         await run("track")
         assert "<#7>" in await collect(pilot, interaction, "channels")
         public.view_channel = False

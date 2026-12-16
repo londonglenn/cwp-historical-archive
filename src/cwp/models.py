@@ -360,3 +360,37 @@ class EventReview(Scoped):
     links: ClassVar[dict[str, str]] = {"revision_id": "source_revisions"}
     unique = (("revision_id",),)
     checks = ("state IN ('pending','approved','rejected')",)
+
+
+class DiscordReview(Scoped):
+    __tablename__ = "discord_reviews"
+    guild = field()
+    fingerprint = field()
+    state = field()
+    articles = field(JSON)
+    destination = field()
+    unique = (("guild", "fingerprint"),)
+    checks = ("state IN ('draft','approved','sending','published')",)
+
+
+class RedditPost(Scoped):
+    __tablename__ = "reddit_inbox"
+    guild = field()
+    subreddit = field()
+    fullname = field()
+    posted = field(Integer)
+    title = field()
+    body = field()
+    permalink = field()
+    checked = field(Integer)
+    unique = (("guild", "subreddit", "fullname"),)
+
+
+class RedditSync(Scoped):
+    __tablename__ = "reddit_sync"
+    guild = field()
+    subreddit = field()
+    cursor = field(Integer)
+    last_success = field(Integer)
+    gap = field(Boolean)
+    unique = (("guild", "subreddit"),)

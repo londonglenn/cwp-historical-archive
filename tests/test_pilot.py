@@ -45,12 +45,13 @@ def test_pilot(engine, routed):
         guild=guild,
         guild_id=1,
         channel_id=2,
-        user=NS(id=3),
+        user=NS(id=6),
         channel=channel,
         response=NS(defer=AsyncMock()),
         followup=NS(send=AsyncMock()),
     )
-    for key, value in (("guild_id", 4), ("channel_id", 5), ("user", NS(id=6))):
+    target.check(interaction)
+    for key, value in (("guild_id", 4), ("channel_id", 5), ("guild", None), ("guild", NS(id=4))):
         with pytest.raises(ValueError):
             target.check(NS(**{**vars(interaction), key: value}))
 

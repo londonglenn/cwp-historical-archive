@@ -1,4 +1,4 @@
-"""Owner-only review and explicitly selected destinations on one private server."""
+"""Open testing in the configured channels of one private server."""
 
 import asyncio
 import json
@@ -60,9 +60,9 @@ class Target:
             interaction.guild_id != self.guild
             or interaction.channel_id not in {self.channel, self.review or self.channel}
             or not interaction.guild
-            or interaction.user.id != interaction.guild.owner_id
+            or interaction.guild.id != self.guild
         ):
-            raise ValueError("Only the test server owner can use this in the configured channel.")
+            raise ValueError("Use the configured testing or review channel on this server.")
 
 
 @dataclass
@@ -234,14 +234,24 @@ async def respond(pilot, interaction, scope, action="review", expected=None, des
         )
 
 
-def client_for(pilot, *, collection=False, live=False, after_login=None):
+def client_for(pilot, *, collection=False, live=False, after_login=None, reddit=None):
     collection = collection or live
     guild = discord.Object(id=pilot.target.guild)
 
     class Client(discord.Client):
+        feed_task = None
+
+        async def close(self):
+            if self.feed_task:
+                self.feed_task.cancel()
+                await asyncio.gather(self.feed_task, return_exceptions=True)
+            await super().close()
+
         async def setup_hook(self):
             if after_login:
                 after_login()
+            if reddit:
+                self.feed_task = asyncio.create_task(reddit.poll(self))
             print("Invite this dedicated bot to your private server if needed:")
             print(
                 discord.utils.oauth_url(
@@ -271,8 +281,10 @@ def client_for(pilot, *, collection=False, live=False, after_login=None):
     tree = app_commands.CommandTree(client)
     if collection:
         from cwp.collection import register_collection
+        from cwp.reddit import register_reddit
 
         register_collection(tree, guild, pilot, live=live)
+        register_reddit(tree, guild, pilot, reddit)
         if live:
             from cwp.collection import receive
 
@@ -354,7 +366,10 @@ def client_for(pilot, *, collection=False, live=False, after_login=None):
             return
         await tree.sync(guild=guild)
         pilot.target.persist()
-        print(f"Ready in #{channel.name}. Server owner can use /cwp-review", flush=True)
+        print(
+            f"Ready in #{channel.name}. All members with channel access can use the bot.",
+            flush=True,
+        )
 
     return client
 
@@ -370,10 +385,15 @@ def main():
     parser.add_argument(
         "--live", action="store_true", help="Archive selected public channels continuously"
     )
+    parser.add_argument(
+        "--reddit", action="store_true", help="Poll r/ColdWarPowers with approved OAuth credentials"
+    )
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--save-token", action="store_true")
     group.add_argument("--forget-token", action="store_true")
     args = parser.parse_args()
+    if args.reddit and not args.live:
+        parser.error("--reddit requires --live")
     if (args.save_token or args.forget_token) and os.name != "nt":
         parser.error("Token storage requires Windows.")
     if args.check:
@@ -413,8 +433,17 @@ def main():
 
         command.upgrade(Config("alembic.ini"), "head")
     pilot = Pilot(sessions(connect()), target, settings.demo_day)
+    reddit = None
+    if args.reddit:
+        from cwp.reddit import Feed, RedditAPI
+
+        try:
+            reddit = Feed(pilot.db, target.guild, RedditAPI(settings))
+        except ValueError as error:
+            raise SystemExit(str(error)) from None
     client = client_for(
         pilot,
+        reddit=reddit,
         collection=args.collection,
         live=args.live,
         after_login=save if args.save_token else None,

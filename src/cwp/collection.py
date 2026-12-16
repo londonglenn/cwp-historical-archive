@@ -8,6 +8,7 @@ from hashlib import sha256
 import discord
 from discord import app_commands
 
+from cwp.attribution import snapshot
 from cwp.evidence import ensure, lookup
 from cwp.models import Approved, Audit, Revision, Season, Source
 
@@ -169,6 +170,7 @@ def archive(db, guild, actor, action, channel=None, messages=(), *, counts=False
                     "body": msg.content,
                     "url": msg.jump_url,
                     "timestamp": timestamp,
+                    "country_roles": snapshot(s, sid, msg, action == "live", last),
                     **(
                         {"thread_id": msg.channel.id, "thread_title": msg.channel.name}
                         if isinstance(msg.channel, discord.Thread)
@@ -325,8 +327,10 @@ async def receive(pilot, client, guild, cid, *, message=None, edit=None):
 def register_collection(tree, guild, pilot, *, live=False):
     from cwp.event_commands import persist, register, visible
     from cwp.extraction import extract, latest
+    from cwp.world_commands import register_world
 
     register(tree, guild, pilot)
+    register_world(tree, guild, pilot)
     processing = asyncio.Lock()
 
     @tree.command(

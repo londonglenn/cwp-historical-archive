@@ -146,14 +146,17 @@ def test_review(engine, monkeypatch):
         assert s.query(Audit).filter_by(actor="discord:11").count() == 3
     interaction = NS(
         guild=NS(id=1, owner_id=10, text_channels=[]),
+        guild_id=1,
         user=NS(id=11),
         channel_id=3,
         permissions=NS(manage_messages=False),
     )
+    assert visible(Target(1, 2, 3), interaction) == []
+    interaction.channel_id = 2
+    assert visible(Target(1, 2, 3), interaction) == []
+    interaction.channel_id = 4
     with pytest.raises(ValueError):
         visible(Target(1, 2, 3), interaction)
-    interaction.permissions.manage_messages = True
-    assert visible(Target(1, 2, 3), interaction) == []
 
 
 def test_mixed_forecasts(monkeypatch):
@@ -241,3 +244,35 @@ def test_headlines():
         extraction.headline(body, body[:99])
         == "Canada Recognizes Cuba as a Strategic Economic Partner"
     )
+
+
+def test_forum_and_offers():
+    from types import SimpleNamespace as NS
+
+    from cwp.event_review import related
+
+    quotes = [
+        "The United States has offered $30 million in financing.",
+        "Financing remains subject to congressional approval.",
+    ]
+    proposal = extraction.Candidate(
+        title="Offer",
+        countries=["United States", "Canada"],
+        date="1952",
+        evidence=[extraction.Evidence(kind="commitment", quote=q) for q in quotes],
+    )
+    extraction.refine(proposal, " ".join(quotes))
+    assert [e.kind for e in proposal.evidence] == ["conditional offer", "condition"]
+    assert proposal.status == "proposed"
+
+    def item(key, thread, body):
+        return NS(
+            key=key,
+            row=NS(state="pending", candidate={"countries": ["Canada"]}),
+            revision=NS(payload={"thread_id": thread, "body": body}),
+        )
+
+    a = item(1, 5, "Canadian industrial development financing")
+    b = item(2, 5, "We welcome this initiative.")
+    c = item(3, 6, "Canadian industrial development agreement")
+    assert related(a, [b, c]) == [(100, b, ["same forum discussion"])]

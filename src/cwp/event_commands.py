@@ -1,4 +1,4 @@
-"""Private event commands for the owner and review-channel moderators."""
+"""Private event commands with the pilot's shared access policy."""
 
 import asyncio
 from typing import Literal
@@ -11,17 +11,8 @@ from cwp.event_review import decide, find, normalize_key, records, related, save
 
 
 def visible(target, interaction):
+    target.check(interaction)
     guild = interaction.guild
-    if not guild or guild.id != target.guild:
-        raise ValueError("Wrong server.")
-    if interaction.user.id == guild.owner_id:
-        target.check(interaction)
-    elif (
-        not target.review
-        or interaction.channel_id != target.review
-        or not interaction.permissions.manage_messages
-    ):
-        raise ValueError("Review requires Manage Messages in the configured review channel.")
     ids = []
     for channel in [*guild.text_channels, *getattr(guild, "forums", [])]:
         try:
@@ -48,6 +39,9 @@ def card(record, items):
         ),
     )
     embed.add_field(
+        name="Speaking for", value=clean(data.get("speaker", "unknown"), 160), inline=False
+    )
+    embed.add_field(
         name="Effective date · Duration",
         value=clean(f"{data['effective_date']} · {data['duration']}"),
         inline=False,
@@ -67,7 +61,7 @@ def card(record, items):
     ]
     if links:
         embed.add_field(
-            name="Possible connections · shared terms",
+            name="Possible connections · matching evidence",
             value=clean("\n".join(links), 750),
             inline=False,
         )
@@ -162,14 +156,14 @@ def register(tree, guild, pilot):
         guild=guild,
     )
     @app_commands.describe(
-        field="title, date, countries, amounts, effective_date, duration, status, kind 1 or quote 1",
+        field="speaker, title, date, countries, amounts, effective_date, duration, status, kind 1 or quote 1",
         value="Replacement text. Separate countries or amounts with |",
     )
     @app_commands.autocomplete(event_id=choices)
     async def verify(
         interaction: discord.Interaction,
         event_id: str,
-        action: Literal["correct", "approve", "reject"],
+        action: Literal["refine", "correct", "approve", "reject"],
         field: str | None = None,
         value: str | None = None,
     ):

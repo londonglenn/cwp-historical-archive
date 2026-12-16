@@ -4,19 +4,108 @@ A Discord-first historical archive for ColdWarPowers. The offline demo runs
 without a website, Discord token or paid AI. The optional Discord pilot
 publishes fictional reports. Message imports are off by default.
 
+## Temporary access for testing
+
+Every server member who can use slash commands in the configured testing
+or review channel can use all enabled commands, including setup, collection,
+corrections, approval and publication. Previews remain private to the requester.
+Only public sources with appropriate read access are eligible for review.
+This is intended for a trusted test server. Role restrictions are not enabled.
+
+## Optional Reddit inbox
+
+Get [Reddit approval](https://support.reddithelp.com/hc/en-us/articles/42728983564564-Responsible-Builder-Policy)
+for this use before enabling the collector. Subreddit permission is separate.
+Follow the [Data API requirements](https://support.reddithelp.com/hc/en-us/articles/16160319875092-Reddit-Data-API-Wiki).
+The pilot supports an approved confidential app with read-only application OAuth.
+In the ignored local .env set CWP_REDDIT_CLIENT_ID, CWP_REDDIT_CLIENT_SECRET
+and CWP_REDDIT_CONTACT (Reddit username without the u/ prefix).
+Never put credentials in Discord, chat or Git.
+
+Run `.\.venv\Scripts\python.exe -m cwp.pilot --live --reddit` to enable
+polling of public submissions on r/ColdWarPowers alongside the existing
+Discord allowlist. Omit `--reddit` to disable it. Members can run
+`/cwp-reddit-status` and `/cwp-reddit-backfill since:2026-12-01` in the
+testing or review channel. Dates are inclusive from midnight UTC.
+
+The first live poll starts at activation. Subsequent polls run about every
+two minutes, resuming from the last successful poll with overlap. The newest
+listing is paginated until the cutoff or the available history ends. A gap
+warning means full coverage cannot be confirmed. There is no guarantee of
+unlimited historical access. Repeating an import updates existing posts by
+Reddit ID. The inbox stores the current title, text, creation timestamp and
+permalink without comments, author profiles or old versions. The running
+collector rechecks up to 100 records older than 24 hours per poll for edits
+and removals. Rechecks stop when the process stops. Keep the collector
+running while retaining data and follow Reddit's deletion requirements.
+Reddit submissions are separate from event extraction and publication.
+
+## World Historical Review from Discord
+
+The review starts with **The World as a Whole**, a brief account of the main
+trends and outstanding questions. Short regional sections follow. Open the
+named links below each section to read the original Discord posts. The bot
+groups each event once, using the recorded countries and geographic clues
+in the headline or evidence. It groups unmatched events under international
+and unassigned developments. Check regional placement for cross-border deals.
+
+Use `/cwp-narrative year:1952 include_pending:True` for a fresh private
+preview without publication controls. Omit include_pending for approved
+events only. Set the optional `CWP_REVIEW_MODEL` in .env to an installed
+local Ollama model for reports while keeping `CWP_OLLAMA_MODEL` for event
+extraction. Restart after changes.
+
+Restart the pilot with `--live` or `--collection` to apply the local migration.
+Members can run these commands in the testing or review channel.
+
+- `/cwp-report year:1952 include_pending:True` privately previews approved
+  and pending events. This preview has no publication controls.
+- `/cwp-report year:1952` uses approved events only. Read the private Discord
+  messages and check their source links. **Approve & post** sends the same
+  numbered messages to the world channel selected in `/cwp-setup`. Neither
+  the preview nor the post includes attachments. The requester gets a private
+  link to the first published message.
+
+The year refers to the event date in the game. Events without a recognizable
+date are omitted. The review includes only the latest tracked and accessible
+revisions. Repeating the command reopens the saved report when sources are
+unchanged. Source changes require a new preview. An uncertain delivery
+remains in the sending state to avoid double posting.
+
+Local Ollama summarizes event topics and outstanding conditions for each
+region separately, in groups of up to five events. The overview uses a
+sample of up to 24 topics balanced across regions and is limited to 65 words.
+If a summary fails validation, the bot lists the sources for that section.
+Numeric and wording checks are limited, so
+review every summary before posting. The original `/cwp-review` still opens
+the seeded demo reports.
+
+## Speaker attribution
+
+New imports retain matching country role names and IDs with each original
+message. Roles observed later are tentative. Explicit country headings can
+suggest an NPC speaker for that message only. No permanent player assignment
+is created. Use `/cwp-verify` with action `correct`, field `speaker`, and a
+value such as `NPC Argentina`, `player Canada`, `unknown`, `moderator ruling`
+or `out of character`. Resolve conflicting evidence before approval. Reports
+exclude rulings and out-of-character records and display only confirmed
+speaker labels.
+
 ## Milestone 7 event review
 
 Starting with `--live` or `--collection` applies the Alembic migration for
-event reviews. The server owner can use event commands in testing or review.
-Moderators with Manage Messages in the configured review channel can use
-them there. Both need access to the public source and its history.
+event reviews. Use event commands in the testing or review channel.
+The requester must be able to read the source channel and its history.
 
 1. With Ollama running and CWP_OLLAMA_MODEL configured, use `/cwp-process`
    with a tracked channel and its message link or ID. Earlier previews must
    be processed again. Repeating a request preserves existing decisions.
 2. Use `/cwp-events` for current IDs and `/cwp-event` for the original link,
    dates, status, duration, figures, countries and numbered quotes. Possible
-   connections use common countries and terms. They are suggestions only.
+   connections give priority to a shared forum discussion or named agreement.
+   They are suggestions only. Use `/cwp-verify` with action `refine` to apply
+   updated title and classification rules to an untouched pending event.
+   The command leaves manually corrected and approved records alone.
 3. Use `/cwp-verify` with action `correct`, field `kind 2` and value
    `historical observation` to reclassify the second quote. Other labels
    include commitment, forecast, proposal, decision, implementation,
@@ -35,7 +124,7 @@ and do not automatically enter report generation or publication.
 
 ## Forum posts and date-based imports
 
-With collection enabled, the server owner can select a public Discord forum
+With collection enabled, a member can select a public Discord forum
 or text channel using `/cwp-track`. Selecting a forum covers public post
 starters and replies. Live mode also collects new posts and message edits.
 Use the parent forum as the channel for `/cwp-process` and paste the post
@@ -86,7 +175,7 @@ and run from the project root after completing the demo setup.
 .\.venv\Scripts\python.exe -m cwp.pilot --collection
 ```
 
-As server owner in the testing or review channel, try the following.
+In the testing or review channel, try the following.
 
 1. Run `/cwp-track channel:#fictional-announcements` and confirm the selection
    with `/cwp-channels`. Selection persists but reads no messages.
@@ -121,14 +210,14 @@ select a different server or testing channel.
 By default all PDFs go to the testing channel. To split delivery, create
 four text channels and grant the bot View Channel, Send Messages and Attach
 Files in each. Embed Links enables a summary alongside the PDF.
-As server owner, run this command in the testing channel using the channel picker.
+Run this command in the testing channel using the channel picker.
 
 ```text
 /cwp-setup review:#moderator-review world:#world-history country:#country-reports newspaper:#international-newspaper
 ```
 
 Use `/cwp-review` in the testing or review channel. Choose `world`, `Canada`
-or `newspaper` as the scope. The preview is private to the owner. Approve,
+or `newspaper` as the scope. The preview is private to the requester. Approve,
 check the displayed destination, then press **Post PDF to shown channel**.
 Changing the destination invalidates the old publish button. Published
 revisions cannot be posted again by changing the channel.

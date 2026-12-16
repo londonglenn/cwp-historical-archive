@@ -14,3 +14,7 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = Field(default=None, validation_alias="OPENAI_API_KEY")
     openai_model: str = "gpt-4.1-mini"
     ollama_model: str = ""
+    review_model: str = ""
+    reddit_client_id: str = ""
+    reddit_client_secret: SecretStr | None = None
+    reddit_contact: str = ""

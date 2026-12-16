@@ -6,8 +6,9 @@ from dataclasses import dataclass
 from pydantic import ValidationError
 from sqlalchemy import func, select
 
-from cwp.extraction import Candidate
-from cwp.models import Approved, Audit, EventReview, Revision, Season, Source
+from cwp.attribution import correction, infer
+from cwp.extraction import Candidate, refine
+from cwp.models import Approved, Audit, Country, EventReview, Revision, Season, Source
 
 
 @dataclass
@@ -67,12 +68,14 @@ def save(db, guild, visible, actor, rid, event):
             raise ValueError("Source changed or no longer accessible. Process it again.")
         rev, row = pair
         if not row:
+            names = [c.key for c in s.query(Country).filter_by(season_id=rev.season_id)]
+            speaker = infer(rev.payload, names + event.countries)
             row = EventReview(
                 season_id=rev.season_id,
                 revision_id=rid,
                 version=1,
                 state="pending",
-                candidate=event.model_dump(),
+                candidate={**event.model_dump(), "speaker": speaker},
             )
             s.add(row)
             s.flush()
@@ -106,6 +109,8 @@ def correct(record, field, value):
     data = Candidate.model_validate(record.row.candidate).model_dump()
     if not value or not value.strip():
         raise ValueError("Supply a replacement value.")
+    if field == "speaker":
+        return {**record.row.candidate, "speaker": correction(value.strip())}
     if field in ("countries", "amounts"):
         data[field] = [x.strip() for x in value.split("|") if x.strip()]
     elif field in ("title", "date", "duration", "effective_date", "status"):
@@ -125,7 +130,7 @@ def correct(record, field, value):
         raise ValueError("Invalid value. Check the classification or field length.") from None
     if any(item.quote not in record.revision.payload["body"] for item in candidate.evidence):
         raise ValueError("Quotes must match the archived text exactly.")
-    return candidate.model_dump()
+    return {**record.row.candidate, **candidate.model_dump()}
 
 
 def decide(db, guild, visible, actor, key, action, field=None, value=None):
@@ -135,9 +140,25 @@ def decide(db, guild, visible, actor, key, action, field=None, value=None):
         row = record.row
         if row.state != "pending":
             raise ValueError("This event already has a decision.")
-        if action == "correct":
+        if action == "refine":
+            if field or value or row.version != 1:
+                raise ValueError(
+                    "Refine only untouched pending events. Leave field and value blank."
+                )
+            updated = refine(
+                Candidate.model_validate(row.candidate), record.revision.payload["body"]
+            )
+            merged = {**row.candidate, **updated.model_dump()}
+            if merged == row.candidate:
+                return record
+            row.candidate = merged
+        elif action == "correct":
             row.candidate = correct(record, field, value)
         elif action in ("approve", "reject"):
+            if action == "approve" and row.candidate.get("speaker", "").startswith(
+                "conflicting evidence"
+            ):
+                raise ValueError("Correct the speaker before approving conflicting evidence.")
             if field or value:
                 raise ValueError("Apply corrections separately before deciding.")
             row.state = {"approve": "approved", "reject": "rejected"}[action]
@@ -148,41 +169,101 @@ def decide(db, guild, visible, actor, key, action, field=None, value=None):
         return record
 
 
-def related(record, items):
-    def features(r):
-        data = r.row.candidate
-        text = r.revision.payload["body"].lower()
-        tokens = set(re.findall(r"[a-z]{5,}", text)) - {
-            "the",
-            "about",
-            "after",
-            "before",
-            "shall",
-            "their",
-            "which",
-            "would",
-            "million",
-            "government",
-            "march",
-            "april",
-            "years",
-            "following",
-            "other",
-            "these",
-            "between",
-        }
-        if tokens.intersection({"nickel", "mining", "mineral", "minerals"}):
-            tokens.add("mining")
-        return {c.casefold() for c in data["countries"]}, tokens
+def features(record):
+    source = record.revision.payload
+    text = source["body"]
+    countries = {c.casefold() for c in record.row.candidate["countries"]}
+    instruments = set()
+    for line in text.splitlines():
+        line = line.strip(" *#_[]")
+        for match in re.finditer(
+            r"\b(?:Treaty|Pact|Agreement|Convention) of [A-Z][\w'-]*(?: [A-Z][\w'-]*){0,3}\b|\b(?:[A-Z][\w'-]* ){2,6}(?:Act|Protocol|Accords)\b",
+            line,
+        ):
+            instruments.add(match[0].casefold())
+        if re.fullmatch(r"(?i)(?:treaty|pact|agreement|convention) of [\w '-]+", line):
+            instruments.add(line.casefold())
+    terms = set(re.findall(r"[a-z]{5,}", text.casefold()))
+    terms -= {
+        "about",
+        "after",
+        "before",
+        "shall",
+        "their",
+        "which",
+        "would",
+        "million",
+        "billion",
+        "government",
+        "march",
+        "april",
+        "years",
+        "following",
+        "other",
+        "these",
+        "between",
+        "canada",
+        "canadian",
+        "cuban",
+        "united",
+        "states",
+        "department",
+        "international",
+        "ministry",
+        "approximately",
+        "development",
+        "industrial",
+        "construction",
+        "agreement",
+        "economic",
+        "trade",
+        "investment",
+        "financing",
+        "capital",
+        "partnership",
+        "industry",
+        "facilities",
+        "facility",
+        "mineral",
+        "processing",
+        "station",
+        "stations",
+        "infrastructure",
+        "approved",
+        "offered",
+        "welcomes",
+        "anticipates",
+        "export",
+        "scheduled",
+        "production",
+        "additional",
+        "expected",
+        "employ",
+        "signed",
+        "first",
+        "initiative",
+    }
+    for country in countries:
+        terms.difference_update(country.split())
+    return source.get("thread_id"), countries, instruments, terms
 
-    countries, terms = features(record)
+
+def related(record, items):
+    thread, countries, names, terms = features(record)
     results = []
     for other in items:
         if other.key == record.key or other.row.state == "rejected":
             continue
-        participants, words = features(other)
+        other_thread, participants, instruments, words = features(other)
         overlap = countries & participants
         shared = terms & words
-        if overlap and (len(shared) >= 2 or "mining" in shared or len(overlap) >= 2 and shared):
-            results.append((len(shared) + len(overlap), other, sorted(shared)[:3]))
+        if thread and thread == other_thread:
+            score, reason = 100, ["same forum discussion"]
+        elif names & instruments:
+            score, reason = 80, sorted(names & instruments)
+        elif overlap and (len(shared) >= 2 or len(overlap) >= 2 and shared):
+            score, reason = len(shared) + len(overlap), sorted(shared)[:3]
+        else:
+            continue
+        results.append((score, other, reason))
     return sorted(results, key=lambda x: -x[0])[:4]
